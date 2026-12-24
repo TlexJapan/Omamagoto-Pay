@@ -156,6 +156,26 @@ $('copyid').onclick=async()=>{try{await navigator.clipboard.writeText(state.id);
 $('reset').onclick=()=>{if(confirm('この端末の残高・履歴・IDを初期化します。よろしいですか？')){localStorage.removeItem('omgpay_state');location.reload()}};
 render();
 makeReceiveQr();
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    try {
+      const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+      await registration.update();
+      // 新しいコードが公開されたら新しいService Workerへ切り替え、自動で画面を読み直す
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        location.reload();
+      });
+      // アプリを開いたままでも定期的に更新を確認する
+      setInterval(() => {
+        if (document.visibilityState === 'visible') registration.update().catch(() => {});
+      }, 60000);
+    } catch (error) {
+      console.warn('自動更新の確認に失敗しました', error);
+    }
+  });
+}
 </script>
 </body></html>
