@@ -24,6 +24,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid != getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid
         && (
           (getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid == uid
+            && request.resource.data.balance >= 0
             && resource.data.balance - getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.amount == request.resource.data.balance)
           ||
           (getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid == uid
