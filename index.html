@@ -120,7 +120,7 @@ $('scanbtn').onclick = async () => {
     if (!cameras.length) throw new Error('カメラが見つかりません');
     const camera = cameras.find(c => /back|rear|environment/i.test(c.label)) || cameras[0];
     await scannerInstance.start(camera.id, {fps:10, qrbox:{width:230,height:230}}, async decoded => {
-      const bonus = decoded.match(/^OMAGAPAY:WELCOME:1000$/);
+      const bonus = decoded === 'OMAGAPAY:TOPUP:10000';
       if(bonus){
         $('scanstatus').textContent='10,000円をチャージしています…';
         try{
