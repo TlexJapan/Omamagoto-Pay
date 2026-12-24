@@ -38,9 +38,9 @@ service cloud.firestore {
           uid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastTopupId'])
           && request.resource.data.lastTopupId is string
-          && request.resource.data.balance == resource.data.balance + 1000
+          && request.resource.data.balance == resource.data.balance + 10000
           && getAfter(/databases/$(database)/documents/topups/$(request.resource.data.lastTopupId)).data.uid == uid
-          && getAfter(/databases/$(database)/documents/topups/$(request.resource.data.lastTopupId)).data.amount == 1000
+          && getAfter(/databases/$(database)/documents/topups/$(request.resource.data.lastTopupId)).data.amount == 10000
         )
       );
       allow delete: if false;
@@ -89,10 +89,10 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['uid','amount','createdAt'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.amount == 1000
+        && request.resource.data.amount == 10000
         && request.resource.data.createdAt == request.time
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance
-          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance + 1000
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance + 10000
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastTopupId == topupId;
       allow update, delete: if false;
     }
