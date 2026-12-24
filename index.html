@@ -156,13 +156,13 @@ $('sendbtn').onclick=async()=>{
     const toUid=idSnap.data().uid;
     if(toUid===user.uid)throw new Error('自分自身には送金できません。');
     const fromRef=cloudDb.collection('users').doc(user.uid),toRef=cloudDb.collection('users').doc(toUid);
-    const [fromSnap,toSnap]=await Promise.all([fromRef.get(),toRef.get()]);
-    if(!fromSnap.exists||!toSnap.exists)throw new Error('相手または自分のアカウント情報が見つかりません。');
-    const fromBalance=fromSnap.data().balance,toBalance=toSnap.data().balance;
+    const fromSnap=await fromRef.get();
+    if(!fromSnap.exists)throw new Error('自分のアカウント情報が見つかりません。');
+    const fromBalance=fromSnap.data().balance;
     if(!Number.isSafeInteger(fromBalance)||fromBalance<amount)throw new Error('残高が足りません。');
     const txRef=cloudDb.collection('transactions').doc(),batch=cloudDb.batch();
     batch.update(fromRef,{balance:fromBalance-amount,lastTransactionId:txRef.id});
-    batch.update(toRef,{balance:toBalance+amount,lastTransactionId:txRef.id});
+    batch.update(toRef,{balance:firebase.firestore.FieldValue.increment(amount),lastTransactionId:txRef.id});
     batch.set(txRef,{fromUid:user.uid,toUid,fromId:state.id,toId:id,amount,memo:memo.slice(0,30),createdAt:firebase.firestore.FieldValue.serverTimestamp()});
     await batch.commit();
     $('toid').value='';$('sendamount').value='';$('memo').value='';
@@ -171,7 +171,7 @@ $('sendbtn').onclick=async()=>{
   finally{btn.disabled=false;btn.textContent='送金内容を確認';}
 };
 $('copyid').onclick=async()=>{try{await navigator.clipboard.writeText(state.id);alert('IDをコピーしました')}catch{alert('あなたのID：'+state.id)}};
-$('reset').onclick=()=>{if(confirm('この端末の残高・履歴・IDを初期化します。よろしいですか？')){localStorage.removeItem('omgpay_state');location.reload()}};
+$('reset').onclick=()=>alert('このアカウント情報はFirebaseに保存されています。端末のボタンからは削除できません。');
 render();
 makeReceiveQr();
 function connectAccount(user){
