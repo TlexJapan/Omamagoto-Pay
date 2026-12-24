@@ -16,7 +16,8 @@ service cloud.firestore {
         && request.resource.data.lastTransactionId == null
         && getAfter(/databases/$(database)/documents/ids/$(request.resource.data.id)).data.uid == uid;
       allow update: if signedIn()
-        && request.auth.uid == uid
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid == request.auth.uid
+        && (uid == request.auth.uid || getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid == uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastTransactionId'])
         && request.resource.data.lastTransactionId is string
         && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid is string
