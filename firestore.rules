@@ -36,10 +36,11 @@ service cloud.firestore {
         ||
         (
           uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastTopupId'])
+          && request.resource.data.lastTopupId is string
           && request.resource.data.balance == resource.data.balance + 1000
-          && getAfter(/databases/$(database)/documents/welcomeClaims/$(uid)).data.uid == uid
-          && getAfter(/databases/$(database)/documents/welcomeClaims/$(uid)).data.amount == 1000
+          && getAfter(/databases/$(database)/documents/topups/$(request.resource.data.lastTopupId)).data.uid == uid
+          && getAfter(/databases/$(database)/documents/topups/$(request.resource.data.lastTopupId)).data.amount == 1000
         )
       );
       allow delete: if false;
@@ -83,18 +84,16 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    match /welcomeClaims/{uid} {
-      allow get: if signedIn() && request.auth.uid == uid;
-      allow list: if false;
+    match /topups/{topupId} {
+      allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
       allow create: if signedIn()
-        && request.auth.uid == uid
-        && !exists(/databases/$(database)/documents/welcomeClaims/$(uid))
         && request.resource.data.keys().hasOnly(['uid','amount','createdAt'])
-        && request.resource.data.uid == uid
+        && request.resource.data.uid == request.auth.uid
         && request.resource.data.amount == 1000
         && request.resource.data.createdAt == request.time
-        && getAfter(/databases/$(database)/documents/users/$(uid)).data.balance
-          == get(/databases/$(database)/documents/users/$(uid)).data.balance + 1000;
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance + 1000
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastTopupId == topupId;
       allow update, delete: if false;
     }
   }
