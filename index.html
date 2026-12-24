@@ -38,7 +38,7 @@
 <div class="field"><label>メッセージ（任意）</label><input id="memo" maxlength="30" placeholder="ありがとう！"></div>
 <button class="secondary" id="scanbtn" type="button">QRコードを読み取る</button><div id="scanner" class="hidden" style="margin-top:14px"></div><p id="scanstatus" class="muted"></p>
 <button class="primary" id="sendbtn">送金内容を確認</button>
-<p class="muted">※現在はこの端末内のデモ機能です。他の端末への送金・残高同期はまだ接続されていません。</p></div>
+<p class="muted">送金はFirebaseを通じて相手の残高にも反映されます。</p></div>
 </section>
 <section id="receive" class="view">
 <div class="section"><h2>受け取る</h2></div><div class="panel idbox"><div class="muted">あなたのおままごとPay ID</div><div class="idnum" id="receiveid">----</div><p class="muted">このIDを相手に伝えてね。</p><button class="secondary" id="copyid">IDをコピー</button><div id="receiveqr" style="display:flex;justify-content:center;margin:20px auto 8px"></div><p class="muted">このQRコードを相手に読み取ってもらってね。</p></div>
@@ -62,26 +62,16 @@ const firebaseConfig = {
 };
 let cloudAuth = null;
 let cloudDb = null;
+let cloudReady = Promise.reject(new Error('Firebase未初期化'));
 try {
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
   cloudAuth = firebase.auth();
   cloudDb = firebase.firestore();
-  cloudAuth.signInAnonymously()
-    .then(user => {
-      const status = $('cloudstatus');
-      if (status) status.textContent = 'Firebase接続済み · 端末認証OK（残高同期は次の設定後に有効化）';
-      window.omamagotoFirebase = { auth: cloudAuth, db: cloudDb, uid: user.user.uid };
-    })
-    .catch(error => {
-      const status = $('cloudstatus');
-      if (status) status.textContent = 'Firebase認証待ち：Firebase Consoleで匿名ログインを有効にしてください。';
-      console.error('Firebase Auth:', error);
-    });
-} catch (error) {
-  const status = $('cloudstatus');
-  if (status) status.textContent = 'Firebaseの初期化に失敗しました。設定を確認してください。';
-  console.error('Firebase init:', error);
-}
+  cloudReady = cloudAuth.signInAnonymously().then(credential => {
+    window.omamagotoFirebase = { auth: cloudAuth, db: cloudDb, uid: credential.user.uid };
+    return credential.user;
+  });
+} catch (error) { console.error('Firebase init:', error); }
 
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 let state=get('omgpay_state',null);
@@ -147,15 +137,69 @@ const rows=state.history.slice(0,5).map(t=>row(t)).join('');
 $('recent').innerHTML=rows||'<div class="empty">まだ取引はありません</div>';
 $('allhistory').innerHTML=state.history.map(t=>row(t)).join('')||'<div class="empty">取引履歴はありません</div>';
 }
-function row(t){return '<div class="tx"><div class="txicon">'+(t.type==='in'?'↓':'↗')+'</div><div class="txmain"><b>'+(t.type==='in'?'受け取り':'送金')+' · '+t.peer+'</b><small>'+new Date(t.time).toLocaleString('ja-JP')+(t.memo?' · '+esc(t.memo):'')+'</small></div><div class="txamt">'+(t.type==='in'?'+':'−')+money(t.amount)+'円</div></div>'}
+function row(t){const time=t.createdAt&&t.createdAt.toDate?t.createdAt.toDate():new Date(t.time||Date.now());return '<div class="tx"><div class="txicon">'+(t.type==='in'?'↓':'↗')+'</div><div class="txmain"><b>'+(t.type==='in'?'受け取り':'送金')+' · '+esc(t.peer)+'</b><small>'+time.toLocaleString('ja-JP')+(t.memo?' · '+esc(t.memo):'')+'</small></div><div class="txamt">'+(t.type==='in'?'+':'−')+money(t.amount)+'円</div></div>'}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('[data-go]').forEach(x=>x.classList.toggle('active',x.dataset.go===v));}
 document.querySelectorAll('[data-go]').forEach(x=>x.addEventListener('click',()=>go(x.dataset.go)));
-$('sendbtn').onclick=()=>{const id=$('toid').value.trim(),amount=Number($('sendamount').value),memo=$('memo').value.trim();if(!/^\d{4}$/.test(id))return alert('4桁のIDを入力してね。');if(id===state.id)return alert('自分自身には送金できません。');if(!Number.isSafeInteger(amount)||amount<1)return alert('金額を正しく入力してね。');if(amount>state.balance)return alert('残高が足りません。');if(!confirm(id+' に '+money(amount)+'円を送金するデモを記録します。よろしいですか？'))return;state.balance-=amount;state.history.unshift({type:'out',peer:id,amount,memo,time:Date.now()});save();$('toid').value='';$('sendamount').value='';$('memo').value='';alert('この端末のデモ履歴に記録しました。相手側には届いていません。');go('home')};
+$('sendbtn').onclick=async()=>{
+  const id=$('toid').value.trim(),amount=Number($('sendamount').value),memo=$('memo').value.trim();
+  if(!/^\\d{4}$/.test(id))return alert('4桁のIDを入力してね。');
+  if(id===state.id)return alert('自分自身には送金できません。');
+  if(!Number.isSafeInteger(amount)||amount<1||amount>999999)return alert('1〜999,999円の整数を入力してね。');
+  if(amount>state.balance)return alert('残高が足りません。');
+  if(!confirm(id+' に '+money(amount)+'円を送金します。よろしいですか？'))return;
+  const btn=$('sendbtn');btn.disabled=true;btn.textContent='送金しています…';
+  try{
+    const user=await cloudReady;
+    const idSnap=await cloudDb.collection('ids').doc(id).get();
+    if(!idSnap.exists)throw new Error('そのIDはまだ登録されていません。');
+    const toUid=idSnap.data().uid;
+    if(toUid===user.uid)throw new Error('自分自身には送金できません。');
+    const fromRef=cloudDb.collection('users').doc(user.uid),toRef=cloudDb.collection('users').doc(toUid);
+    const [fromSnap,toSnap]=await Promise.all([fromRef.get(),toRef.get()]);
+    if(!fromSnap.exists||!toSnap.exists)throw new Error('相手または自分のアカウント情報が見つかりません。');
+    const fromBalance=fromSnap.data().balance,toBalance=toSnap.data().balance;
+    if(!Number.isSafeInteger(fromBalance)||fromBalance<amount)throw new Error('残高が足りません。');
+    const txRef=cloudDb.collection('transactions').doc(),batch=cloudDb.batch();
+    batch.update(fromRef,{balance:fromBalance-amount,lastTransactionId:txRef.id});
+    batch.update(toRef,{balance:toBalance+amount,lastTransactionId:txRef.id});
+    batch.set(txRef,{fromUid:user.uid,toUid,fromId:state.id,toId:id,amount,memo:memo.slice(0,30),createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    await batch.commit();
+    $('toid').value='';$('sendamount').value='';$('memo').value='';
+    alert('送金しました。相手の残高にも反映されます。');go('home');
+  }catch(error){console.error('送金エラー:',error);alert('送金できませんでした：'+(error.message||'通信またはルールを確認してください。'));}
+  finally{btn.disabled=false;btn.textContent='送金内容を確認';}
+};
 $('copyid').onclick=async()=>{try{await navigator.clipboard.writeText(state.id);alert('IDをコピーしました')}catch{alert('あなたのID：'+state.id)}};
 $('reset').onclick=()=>{if(confirm('この端末の残高・履歴・IDを初期化します。よろしいですか？')){localStorage.removeItem('omgpay_state');location.reload()}};
 render();
 makeReceiveQr();
+function connectAccount(user){
+  const status=$('cloudstatus'),userRef=cloudDb.collection('users').doc(user.uid);
+  const startListeners=()=>{
+    userRef.onSnapshot(snap=>{
+      if(!snap.exists)return;const data=snap.data();state.id=data.id;state.balance=data.balance;
+      status.textContent='オンライン · 残高と取引をリアルタイム同期中';render();makeReceiveQr();
+    },err=>{console.error(err);status.textContent='同期に失敗しました。Firestoreルールを確認してください。';});
+    const items=new Map();
+    const paint=()=>{state.history=Array.from(items.values()).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));render();};
+    cloudDb.collection('transactions').where('fromUid','==',user.uid).limit(50).onSnapshot(snap=>{snap.docChanges().forEach(c=>{if(c.type==='removed')items.delete(c.doc.id);else items.set(c.doc.id,{...c.doc.data(),type:'out',peer:c.doc.data().toId});});paint();},console.error);
+    cloudDb.collection('transactions').where('toUid','==',user.uid).limit(50).onSnapshot(snap=>{snap.docChanges().forEach(c=>{if(c.type==='removed')items.delete(c.doc.id);else items.set(c.doc.id,{...c.doc.data(),type:'in',peer:c.doc.data().fromId});});paint();},console.error);
+  };
+  userRef.get().then(async snap=>{
+    if(snap.exists){startListeners();return;}
+    for(let n=0;n<30;n++){
+      const id=String(Math.floor(1000+Math.random()*9000)),idRef=cloudDb.collection('ids').doc(id);
+      if((await idRef.get()).exists)continue;
+      const batch=cloudDb.batch();batch.set(idRef,{uid:user.uid});
+      batch.set(userRef,{id,balance:0,createdAt:firebase.firestore.FieldValue.serverTimestamp(),lastTransactionId:null});
+      try{await batch.commit();startListeners();return;}catch(e){console.warn('ID登録を再試行',e);}
+    }
+    throw new Error('空いている4桁IDを確保できませんでした。');
+  }).catch(error=>{console.error(error);status.textContent='アカウント登録に失敗しました。Firestoreのルールを最新版にしてください。';});
+}
+cloudReady.then(connectAccount).catch(error=>{console.error(error);const status=$('cloudstatus');if(status)status.textContent='Firebaseに接続できません。匿名ログイン設定を確認してください。';});
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
