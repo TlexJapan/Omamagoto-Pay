@@ -43,8 +43,8 @@
 <section id="receive" class="view">
 <div class="section"><h2>受け取る</h2></div><div class="panel idbox"><div class="muted">あなたのおままごとPay ID</div><div class="idnum" id="receiveid">----</div><p class="muted">このIDを相手に伝えてね。</p><button class="secondary" id="copyid">IDをコピー</button><div id="receiveqr" style="display:flex;justify-content:center;margin:20px auto 8px"></div><p class="muted">このQRコードを相手に読み取ってもらってね。</p></div>
 <div class="section"><h2>初回チャージ</h2><span class="pill">1,000円</span></div>
-<div class="panel idbox"><div class="muted">このQRを読み取ると1,000円チャージ</div><div id="welcomeqr" style="display:flex;justify-content:center;margin:16px auto"></div><b style="color:var(--green)">1アカウントにつき1回</b><p class="muted">初回スタート用の特別QRコードです。</p></div>
-<div class="notice">チャージQRはおままごと用の仮想残高だけに使えます。1アカウントにつき一度だけ利用できます。</div>
+<div class="panel idbox"><div class="muted">このQRを読み取ると1,000円チャージ</div><div id="welcomeqr" style="display:flex;justify-content:center;margin:16px auto"></div><b style="color:var(--green)">何度でもチャージOK</b><p class="muted">読み取るたびに1,000円追加されます。</p></div>
+<div class="notice">このQRは何度でも使えます。読み取るたびに仮想残高へ1,000円追加されます。</div>
 </section>
 <section id="history" class="view"><div class="section"><h2>取引履歴</h2></div><div class="panel" id="allhistory"><div class="empty">取引履歴はありません</div></div></section>
 <section id="account" class="view"><div class="section"><h2>アカウント</h2></div><div class="panel idbox"><div class="avatar" style="margin:auto">♙</div><div class="muted" style="margin-top:12px">あなたのID</div><div class="idnum" id="accountid">----</div><button class="secondary" id="reset">この端末のデモデータをリセット</button></div><div class="notice">4桁IDは本人確認には使えないため、実際の送金や個人情報の管理には使用しないでください。</div></section>
@@ -97,16 +97,14 @@ function makeWelcomeQr() {
 async function claimWelcomeBonus(){
   const user=await cloudReady;
   const userRef=cloudDb.collection('users').doc(user.uid);
-  const claimRef=cloudDb.collection('welcomeClaims').doc(user.uid);
+  const topupRef=cloudDb.collection('topups').doc();
   await cloudDb.runTransaction(async tx=>{
-    const claim=await tx.get(claimRef);
-    if(claim.exists)throw new Error('このアカウントでは初回チャージQRを使用済みです。');
     const account=await tx.get(userRef);
     if(!account.exists)throw new Error('アカウント情報が見つかりません。');
     const balance=account.data().balance;
     if(!Number.isSafeInteger(balance)||balance<0)throw new Error('残高情報が正しくありません。');
-    tx.update(userRef,{balance:balance+1000});
-    tx.set(claimRef,{uid:user.uid,amount:1000,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    tx.update(userRef,{balance:balance+1000,lastTopupId:topupRef.id});
+    tx.set(topupRef,{uid:user.uid,amount:1000,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
 }
 $('scanbtn').onclick = async () => {
@@ -133,11 +131,11 @@ $('scanbtn').onclick = async () => {
     await scannerInstance.start(camera.id, {fps:10, qrbox:{width:230,height:230}}, async decoded => {
       const bonus = decoded.match(/^OMAGAPAY:WELCOME:1000$/);
       if(bonus){
-        $('scanstatus').textContent='初回チャージを確認しています…';
+        $('scanstatus').textContent='1,000円をチャージしています…';
         try{
           await claimWelcomeBonus();
           $('scanstatus').textContent='1,000円チャージしました！';
-          alert('初回チャージ完了！1,000円が追加されました。');
+          alert('チャージ完了！1,000円が追加されました。');
         }catch(error){
           $('scanstatus').textContent=error.message||'チャージできませんでした。';
           alert(error.message||'チャージできませんでした。');
@@ -175,7 +173,7 @@ const rows=state.history.slice(0,5).map(t=>row(t)).join('');
 $('recent').innerHTML=rows||'<div class="empty">まだ取引はありません</div>';
 $('allhistory').innerHTML=state.history.map(t=>row(t)).join('')||'<div class="empty">取引履歴はありません</div>';
 }
-function row(t){const time=t.createdAt&&t.createdAt.toDate?t.createdAt.toDate():new Date(t.time||Date.now());return '<div class="tx"><div class="txicon">'+(t.type==='in'?'↓':'↗')+'</div><div class="txmain"><b>'+(t.type==='in'?'受け取り':'送金')+' · '+esc(t.peer)+'</b><small>'+time.toLocaleString('ja-JP')+(t.memo?' · '+esc(t.memo):'')+'</small></div><div class="txamt">'+(t.type==='in'?'+':'−')+money(t.amount)+'円</div></div>'}
+function row(t){const time=t.createdAt&&t.createdAt.toDate?t.createdAt.toDate():new Date(t.time||Date.now());const topup=t.type==='topup';return '<div class="tx"><div class="txicon">'+(topup?'＋':t.type==='in'?'↓':'↗')+'</div><div class="txmain"><b>'+(topup?'QRチャージ':t.type==='in'?'受け取り':'送金')+' · '+esc(t.peer)+'</b><small>'+time.toLocaleString('ja-JP')+(t.memo?' · '+esc(t.memo):'')+'</small></div><div class="txamt">'+(topup||t.type==='in'?'+':'−')+money(t.amount)+'円</div></div>'}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('[data-go]').forEach(x=>x.classList.toggle('active',x.dataset.go===v));}
 document.querySelectorAll('[data-go]').forEach(x=>x.addEventListener('click',()=>go(x.dataset.go)));
@@ -224,9 +222,8 @@ function connectAccount(user){
     const paint=()=>{state.history=Array.from(items.values()).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));render();};
     cloudDb.collection('transactions').where('fromUid','==',user.uid).limit(50).onSnapshot(snap=>{snap.docChanges().forEach(c=>{if(c.type==='removed')items.delete(c.doc.id);else items.set(c.doc.id,{...c.doc.data(),type:'out',peer:c.doc.data().toId});});paint();},console.error);
     cloudDb.collection('transactions').where('toUid','==',user.uid).limit(50).onSnapshot(snap=>{snap.docChanges().forEach(c=>{if(c.type==='removed')items.delete(c.doc.id);else items.set(c.doc.id,{...c.doc.data(),type:'in',peer:c.doc.data().fromId});});paint();},console.error);
-    cloudDb.collection('welcomeClaims').doc(user.uid).onSnapshot(snap=>{
-      if(snap.exists){const d=snap.data();items.set('welcome-'+user.uid,{type:'in',peer:'初回チャージ',amount:d.amount,createdAt:d.createdAt});}
-      paint();
+    cloudDb.collection('topups').where('uid','==',user.uid).limit(100).onSnapshot(snap=>{
+      snap.docChanges().forEach(c=>{if(c.type==='removed')items.delete('topup-'+c.doc.id);else items.set('topup-'+c.doc.id,{...c.doc.data(),type:'topup',peer:'チャージQR'});});paint();
     },console.error);
   };
   userRef.get().then(async snap=>{
