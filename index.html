@@ -42,7 +42,9 @@
 </section>
 <section id="receive" class="view">
 <div class="section"><h2>受け取る</h2></div><div class="panel idbox"><div class="muted">あなたのおままごとPay ID</div><div class="idnum" id="receiveid">----</div><p class="muted">このIDを相手に伝えてね。</p><button class="secondary" id="copyid">IDをコピー</button><div id="receiveqr" style="display:flex;justify-content:center;margin:20px auto 8px"></div><p class="muted">このQRコードを相手に読み取ってもらってね。</p></div>
-<div class="notice">QRコードには4桁IDだけが入っています。残高や個人情報は含まれません。</div>
+<div class="section"><h2>初回チャージ</h2><span class="pill">1,000円</span></div>
+<div class="panel idbox"><div class="muted">このQRを読み取ると1,000円チャージ</div><div id="welcomeqr" style="display:flex;justify-content:center;margin:16px auto"></div><b style="color:var(--green)">1アカウントにつき1回</b><p class="muted">初回スタート用の特別QRコードです。</p></div>
+<div class="notice">チャージQRはおままごと用の仮想残高だけに使えます。1アカウントにつき一度だけ利用できます。</div>
 </section>
 <section id="history" class="view"><div class="section"><h2>取引履歴</h2></div><div class="panel" id="allhistory"><div class="empty">取引履歴はありません</div></div></section>
 <section id="account" class="view"><div class="section"><h2>アカウント</h2></div><div class="panel idbox"><div class="avatar" style="margin:auto">♙</div><div class="muted" style="margin-top:12px">あなたのID</div><div class="idnum" id="accountid">----</div><button class="secondary" id="reset">この端末のデモデータをリセット</button></div><div class="notice">4桁IDは本人確認には使えないため、実際の送金や個人情報の管理には使用しないでください。</div></section>
@@ -86,6 +88,27 @@ function makeReceiveQr() {
   target.innerHTML = '';
   new QRCode(target, {text:'OMAGAPAY:ID:'+state.id, width:190, height:190, colorDark:'#171923', colorLight:'#ffffff', correctLevel:QRCode.CorrectLevel.M});
 }
+function makeWelcomeQr() {
+  const target=$('welcomeqr');
+  if(!target||!window.QRCode)return;
+  target.innerHTML='';
+  new QRCode(target,{text:'OMAGAPAY:WELCOME:1000',width:190,height:190,colorDark:'#171923',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+}
+async function claimWelcomeBonus(){
+  const user=await cloudReady;
+  const userRef=cloudDb.collection('users').doc(user.uid);
+  const claimRef=cloudDb.collection('welcomeClaims').doc(user.uid);
+  await cloudDb.runTransaction(async tx=>{
+    const claim=await tx.get(claimRef);
+    if(claim.exists)throw new Error('このアカウントでは初回チャージQRを使用済みです。');
+    const account=await tx.get(userRef);
+    if(!account.exists)throw new Error('アカウント情報が見つかりません。');
+    const balance=account.data().balance;
+    if(!Number.isSafeInteger(balance)||balance<0)throw new Error('残高情報が正しくありません。');
+    tx.update(userRef,{balance:balance+1000});
+    tx.set(claimRef,{uid:user.uid,amount:1000,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  });
+}
 $('scanbtn').onclick = async () => {
   const box = $('scanner');
   if (scannerInstance) {
@@ -108,6 +131,21 @@ $('scanbtn').onclick = async () => {
     if (!cameras.length) throw new Error('カメラが見つかりません');
     const camera = cameras.find(c => /back|rear|environment/i.test(c.label)) || cameras[0];
     await scannerInstance.start(camera.id, {fps:10, qrbox:{width:230,height:230}}, async decoded => {
+      const bonus = decoded.match(/^OMAGAPAY:WELCOME:1000$/);
+      if(bonus){
+        $('scanstatus').textContent='初回チャージを確認しています…';
+        try{
+          await claimWelcomeBonus();
+          $('scanstatus').textContent='1,000円チャージしました！';
+          alert('初回チャージ完了！1,000円が追加されました。');
+        }catch(error){
+          $('scanstatus').textContent=error.message||'チャージできませんでした。';
+          alert(error.message||'チャージできませんでした。');
+        }
+        try { await scannerInstance.stop(); } catch {}
+        scannerInstance=null;box.classList.add('hidden');$('scanbtn').textContent='QRコードを読み取る';
+        return;
+      }
       const match = decoded.match(/^OMAGAPAY:ID:(\d{4})$/);
       if (!match) {
         $('scanstatus').textContent = 'おままごとPayのQRコードではありません。';
@@ -174,17 +212,22 @@ $('copyid').onclick=async()=>{try{await navigator.clipboard.writeText(state.id);
 $('reset').onclick=()=>alert('このアカウント情報はFirebaseに保存されています。端末のボタンからは削除できません。');
 render();
 makeReceiveQr();
+makeWelcomeQr();
 function connectAccount(user){
   const status=$('cloudstatus'),userRef=cloudDb.collection('users').doc(user.uid);
   const startListeners=()=>{
     userRef.onSnapshot(snap=>{
       if(!snap.exists)return;const data=snap.data();state.id=data.id;state.balance=data.balance;
-      status.textContent='オンライン · 残高と取引をリアルタイム同期中';render();makeReceiveQr();
+      status.textContent='オンライン · 残高と取引をリアルタイム同期中';render();makeReceiveQr();makeWelcomeQr();
     },err=>{console.error(err);status.textContent='同期に失敗しました。Firestoreルールを確認してください。';});
     const items=new Map();
     const paint=()=>{state.history=Array.from(items.values()).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));render();};
     cloudDb.collection('transactions').where('fromUid','==',user.uid).limit(50).onSnapshot(snap=>{snap.docChanges().forEach(c=>{if(c.type==='removed')items.delete(c.doc.id);else items.set(c.doc.id,{...c.doc.data(),type:'out',peer:c.doc.data().toId});});paint();},console.error);
     cloudDb.collection('transactions').where('toUid','==',user.uid).limit(50).onSnapshot(snap=>{snap.docChanges().forEach(c=>{if(c.type==='removed')items.delete(c.doc.id);else items.set(c.doc.id,{...c.doc.data(),type:'in',peer:c.doc.data().fromId});});paint();},console.error);
+    cloudDb.collection('welcomeClaims').doc(user.uid).onSnapshot(snap=>{
+      if(snap.exists){const d=snap.data();items.set('welcome-'+user.uid,{type:'in',peer:'初回チャージ',amount:d.amount,createdAt:d.createdAt});}
+      paint();
+    },console.error);
   };
   userRef.get().then(async snap=>{
     if(snap.exists){startListeners();return;}
