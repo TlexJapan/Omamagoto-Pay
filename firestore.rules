@@ -15,21 +15,33 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.lastTransactionId == null
         && getAfter(/databases/$(database)/documents/ids/$(request.resource.data.id)).data.uid == uid;
-      allow update: if signedIn()
-        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid == request.auth.uid
-        && (uid == request.auth.uid || getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid == uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastTransactionId'])
-        && request.resource.data.lastTransactionId is string
-        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid is string
-        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid != getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid
-        && (
-          (getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid == uid
-            && request.resource.data.balance >= 0
-            && resource.data.balance - getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.amount == request.resource.data.balance)
-          ||
-          (getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid == uid
-            && resource.data.balance + getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.amount == request.resource.data.balance)
-        );
+
+      allow update: if signedIn() && (
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastTransactionId'])
+          && request.resource.data.lastTransactionId is string
+          && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid == request.auth.uid
+          && (uid == request.auth.uid || getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid == uid)
+          && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid is string
+          && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid != getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid
+          && (
+            (getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid == uid
+              && request.resource.data.balance >= 0
+              && resource.data.balance - getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.amount == request.resource.data.balance)
+            ||
+            (getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid == uid
+              && resource.data.balance + getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.amount == request.resource.data.balance)
+          )
+        )
+        ||
+        (
+          uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+          && request.resource.data.balance == resource.data.balance + 1000
+          && getAfter(/databases/$(database)/documents/welcomeClaims/$(uid)).data.uid == uid
+          && getAfter(/databases/$(database)/documents/welcomeClaims/$(uid)).data.amount == 1000
+        )
+      );
       allow delete: if false;
     }
 
@@ -68,6 +80,21 @@ service cloud.firestore {
           == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance - request.resource.data.amount
         && getAfter(/databases/$(database)/documents/users/$(request.resource.data.toUid)).data.balance
           == get(/databases/$(database)/documents/users/$(request.resource.data.toUid)).data.balance + request.resource.data.amount;
+      allow update, delete: if false;
+    }
+
+    match /welcomeClaims/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && !exists(/databases/$(database)/documents/welcomeClaims/$(uid))
+        && request.resource.data.keys().hasOnly(['uid','amount','createdAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.amount == 1000
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.balance
+          == get(/databases/$(database)/documents/users/$(uid)).data.balance + 1000;
       allow update, delete: if false;
     }
   }
