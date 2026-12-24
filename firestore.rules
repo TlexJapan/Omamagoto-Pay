@@ -1,0 +1,56 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function validId(id) {
+      return id.matches('^[0-9]{4}$');
+    }
+
+    // ユーザー本人のアカウント情報
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+
+      // 初回登録のみ。ユーザー情報とID予約を同じバッチで作成する
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id', 'balance', 'createdAt'])
+        && validId(request.resource.data.id)
+        && request.resource.data.balance == 0
+        && request.resource.data.createdAt == request.time
+        && getAfter(
+          /databases/$(database)/documents/ids/$(request.resource.data.id)
+        ).data.uid == uid;
+
+      // 残高やIDをクライアントから直接変更させない
+      allow update, delete: if false;
+    }
+
+    // 4桁IDからアカウントを探すための対応表
+    match /ids/{id} {
+      allow get: if signedIn();
+      allow list: if false;
+
+      // users と ids を同じバッチで作成した場合だけ登録できる
+      allow create: if signedIn()
+        && validId(id)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(
+          /databases/$(database)/documents/users/$(request.auth.uid)
+        ).data.id == id;
+
+      allow update, delete: if false;
+    }
+
+    // 送金履歴はサーバー側の送金処理を用意するまで閉じておく
+    match /transactions/{transactionId} {
+      allow read, write: if false;
+    }
+  }
+}
