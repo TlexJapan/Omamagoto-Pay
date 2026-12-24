@@ -8,6 +8,10 @@
 :root{--bg:#f4f5f9;--card:#fff;--ink:#171923;--muted:#85899a;--line:#eceef3;--blue:#4e68e8;--blue2:#7187f5;--green:#19a879}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}button,input{font:inherit}.app{max-width:520px;margin:auto;min-height:100dvh;padding:20px 18px 96px}.top{display:flex;align-items:center;justify-content:space-between;margin:8px 2px 22px}.brand{font-size:20px;font-weight:850;letter-spacing:-.7px}.brand span{color:var(--blue)}.avatar{width:40px;height:40px;border-radius:50%;background:#e8ebff;color:var(--blue);display:grid;place-items:center;font-weight:800}.balance{background:linear-gradient(135deg,#5269e9,#7b8cf4);color:white;border-radius:25px;padding:24px 23px;box-shadow:0 14px 32px #596de533}.balance small{opacity:.82;font-size:12px}.amount{font-size:37px;font-weight:850;letter-spacing:-1.5px;margin:8px 0 2px}.account{font-size:12px;opacity:.85}.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0 26px}.action{border:0;background:transparent;padding:0;color:var(--ink);font-size:12px;font-weight:650}.action .ico{width:55px;height:55px;border-radius:19px;background:white;display:grid;place-items:center;margin:0 auto 8px;color:var(--blue);font-size:22px;box-shadow:0 4px 14px #1820440a}.section{display:flex;align-items:center;justify-content:space-between;margin:22px 2px 12px}.section h2{font-size:16px;margin:0}.muted{color:var(--muted);font-size:12px}.panel{background:var(--card);border-radius:20px;padding:16px;box-shadow:0 4px 16px #18204408}.notice{font-size:12px;line-height:1.65;color:#656b7b;background:#fff8e7;border:1px solid #f6e8bd;border-radius:15px;padding:12px 14px;margin-top:18px}.tx{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.tx:last-child{border:0}.txicon{width:40px;height:40px;border-radius:14px;background:#f0f2ff;display:grid;place-items:center;color:var(--blue)}.txmain{flex:1}.txmain b{font-size:13px}.txmain small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.txamt{font-weight:800;font-size:14px}.bottom{position:fixed;bottom:0;left:0;right:0;background:#ffffffed;backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;justify-content:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:5}.nav{width:min(520px,100%);display:flex;justify-content:space-around}.nav button{border:0;background:none;color:#9297a7;font-size:10px;font-weight:650}.nav button strong{display:block;font-size:19px;margin-bottom:3px}.nav button.active{color:var(--blue)}.view{display:none}.view.active{display:block}.field{margin:14px 0}.field label{font-size:12px;color:#626879;font-weight:700;display:block;margin-bottom:7px}.field input{width:100%;border:1px solid var(--line);border-radius:13px;padding:14px;background:#fafbfe;outline:none}.primary{width:100%;border:0;border-radius:14px;padding:14px;background:var(--blue);color:white;font-weight:800;margin-top:8px}.secondary{border:1px solid var(--line);background:white;border-radius:13px;padding:11px 14px;font-weight:700}.idbox{text-align:center;padding:20px}.idnum{font-size:32px;font-weight:900;letter-spacing:8px;color:var(--blue);margin:8px}.empty{text-align:center;padding:26px;color:var(--muted);font-size:13px}.hidden{display:none!important}.pill{display:inline-block;border-radius:99px;background:#eef0ff;color:var(--blue);font-size:10px;padding:5px 9px;font-weight:800}
 </style>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body>
 <div class="app">
@@ -22,7 +26,7 @@
 </div>
 <div class="section"><h2>最近の取引</h2><span class="muted" data-go="history">すべて見る ›</span></div>
 <div class="panel" id="recent"><div class="empty">まだ取引はありません</div></div>
-<div class="notice">これは実際のお金を使わない、おままごと用の仮想残高アプリです。銀行・電子マネー・現金とは一切つながりません。</div>
+<div id="cloudstatus" class="notice">Firebase接続を準備しています…</div>\n<div class="notice">これは実際のお金を使わない、おままごと用の仮想残高アプリです。銀行・電子マネー・現金とは一切つながりません。</div>
 </section>
 <section id="send" class="view">
 <div class="section"><h2>送金する</h2><span class="pill">仮想送金</span></div><div class="panel">
@@ -41,7 +45,39 @@
 </div>
 <nav class="bottom"><div class="nav"><button class="active" data-go="home"><strong>⌂</strong>ホーム</button><button data-go="send"><strong>↗</strong>送る</button><button data-go="receive"><strong>▦</strong>受け取る</button><button data-go="history"><strong>↻</strong>履歴</button><button data-go="account"><strong>♙</strong>マイページ</button></div></nav>
 <script>
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id);\n
+const firebaseConfig = {
+  apiKey: "AIzaSyAPA_pfranNqq3XtUJ0-nMkwSnZFIBPLGA",
+  authDomain: "omamagoto-pay.firebaseapp.com",
+  projectId: "omamagoto-pay",
+  storageBucket: "omamagoto-pay.firebasestorage.app",
+  messagingSenderId: "720774047252",
+  appId: "1:720774047252:web:c8b4ad2f933d8458a76901",
+  measurementId: "G-7J3M3V7892"
+};
+let cloudAuth = null;
+let cloudDb = null;
+try {
+  if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+  cloudAuth = firebase.auth();
+  cloudDb = firebase.firestore();
+  cloudAuth.signInAnonymously()
+    .then(user => {
+      const status = $('cloudstatus');
+      if (status) status.textContent = 'Firebase接続済み · 端末認証OK（残高同期は次の設定後に有効化）';
+      window.omamagotoFirebase = { auth: cloudAuth, db: cloudDb, uid: user.user.uid };
+    })
+    .catch(error => {
+      const status = $('cloudstatus');
+      if (status) status.textContent = 'Firebase認証待ち：Firebase Consoleで匿名ログインを有効にしてください。';
+      console.error('Firebase Auth:', error);
+    });
+} catch (error) {
+  const status = $('cloudstatus');
+  if (status) status.textContent = 'Firebaseの初期化に失敗しました。設定を確認してください。';
+  console.error('Firebase init:', error);
+}
+
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 let state=get('omgpay_state',null);
 if(!state){state={id:String(Math.floor(1000+Math.random()*9000)),balance:0,history:[]};localStorage.setItem('omgpay_state',JSON.stringify(state))}
