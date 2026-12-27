@@ -3,68 +3,100 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function validId(id) { return id.matches('^[0-9]{4}$'); }
+
     match /users/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow list: if false;
-      allow create: if signedIn() && request.auth.uid == uid
+      allow create: if signedIn()
+        && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['id','balance','createdAt','lastTransactionId'])
-        && validId(request.resource.data.id) && request.resource.data.balance == 0
-        && request.resource.data.createdAt == request.time && request.resource.data.lastTransactionId == null
+        && validId(request.resource.data.id)
+        && request.resource.data.balance == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.lastTransactionId == null
         && getAfter(/databases/$(database)/documents/ids/$(request.resource.data.id)).data.uid == uid;
+
       allow update: if signedIn() && (
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastTransactionId'])
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastTransactionId'])
           && request.resource.data.lastTransactionId is string
           && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid == request.auth.uid
           && (uid == request.auth.uid || getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid == uid)
           && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid is string
           && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid != getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid
-          && ((getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid == uid
+          && (
+            (getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid == uid
               && request.resource.data.balance >= 0
               && resource.data.balance - getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.amount == request.resource.data.balance)
-            || (getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid == uid
-              && resource.data.balance + getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.amount == request.resource.data.balance)))
-        || (uid == request.auth.uid
+            ||
+            (getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid == uid
+              && resource.data.balance + getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.amount == request.resource.data.balance)
+          )
+        )
+        ||
+        (
+          uid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance','lastTopupId'])
           && request.resource.data.lastTopupId is string
           && request.resource.data.balance == resource.data.balance + 10000
           && getAfter(/databases/$(database)/documents/topups/$(request.resource.data.lastTopupId)).data.uid == uid
-          && getAfter(/databases/$(database)/documents/topups/$(request.resource.data.lastTopupId)).data.amount == 10000)
+          && getAfter(/databases/$(database)/documents/topups/$(request.resource.data.lastTopupId)).data.amount == 10000
+        )
       );
       allow delete: if false;
     }
+
     match /ids/{id} {
       allow get: if signedIn();
       allow list: if false;
-      allow create: if signedIn() && validId(id)
-        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid
+      allow create: if signedIn()
+        && validId(id)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.id == id;
       allow update, delete: if false;
     }
+
     match /transactions/{transactionId} {
-      allow get, list: if signedIn() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow get, list: if signedIn()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['fromUid','toUid','fromId','toId','amount','memo','createdAt'])
-        && request.resource.data.fromUid == request.auth.uid && request.resource.data.toUid is string && request.resource.data.toUid != request.auth.uid
-        && validId(request.resource.data.fromId) && validId(request.resource.data.toId)
-        && request.resource.data.amount is int && request.resource.data.amount > 0 && request.resource.data.amount <= 999999
-        && request.resource.data.memo is string && request.resource.data.memo.size() <= 30
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && validId(request.resource.data.fromId)
+        && validId(request.resource.data.toId)
+        && request.resource.data.amount is int
+        && request.resource.data.amount > 0
+        && request.resource.data.amount <= 999999
+        && request.resource.data.memo is string
+        && request.resource.data.memo.size() <= 30
         && request.resource.data.createdAt == request.time
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.id == request.resource.data.fromId
         && get(/databases/$(database)/documents/ids/$(request.resource.data.toId)).data.uid == request.resource.data.toUid
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastTransactionId == transactionId
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance - request.resource.data.amount;
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.toUid)).data.lastTransactionId == transactionId
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance - request.resource.data.amount
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.toUid)).data.balance
+          == get(/databases/$(database)/documents/users/$(request.resource.data.toUid)).data.balance + request.resource.data.amount;
       allow update, delete: if false;
     }
+
     match /topups/{topupId} {
       allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['uid','amount','createdAt'])
-        && request.resource.data.uid == request.auth.uid && request.resource.data.amount == 10000
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.amount == 10000
         && request.resource.data.createdAt == request.time
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance + 10000
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance + 10000
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastTopupId == topupId;
       allow update, delete: if false;
     }
+
     match /facilityInvoices/{invoiceId} {
       allow get: if signedIn() && resource.data.payerUid == request.auth.uid;
       allow list: if false;
