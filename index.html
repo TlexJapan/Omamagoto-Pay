@@ -29,7 +29,7 @@
 <div class="section"><h2>最近の取引</h2><span class="muted" data-go="history">すべて見る ›</span></div>
 <div class="panel" id="recent"><div class="empty">まだ取引はありません</div></div>
 <div id="cloudstatus" class="notice">Firebase接続を準備しています…</div>
-<div class="notice">これは実際のお金を使わない、おままごと用の仮想残高アプリです。銀行・電子マネー・現金とは一切つながりません。</div>
+<div class="notice">これは実際のお金を使わない、おままごと用の仮想残高アプリです。銀行・電子マネー・現金とは一切つながりません。</div><div class="panel" style="margin-top:14px"><a href="./company.html" style="color:#4e68e8;font-weight:750;text-decoration:none">共同会社TEAM ASAHIの会社口座を見る →</a></div>
 </section>
 <section id="send" class="view">
 <div class="section"><h2>送金する</h2><span class="pill">仮想送金</span></div><div class="panel">
@@ -164,7 +164,7 @@ const rows=state.history.slice(0,5).map(t=>row(t)).join('');
 $('recent').innerHTML=rows||'<div class="empty">まだ取引はありません</div>';
 $('allhistory').innerHTML=state.history.map(t=>row(t)).join('')||'<div class="empty">取引履歴はありません</div>';
 }
-function row(t){const time=t.createdAt&&t.createdAt.toDate?t.createdAt.toDate():new Date(t.time||Date.now());const topup=t.type==='topup';return '<div class="tx"><div class="txicon">'+(topup?'＋':t.type==='in'?'↓':'↗')+'</div><div class="txmain"><b>'+(topup?'QRチャージ':t.type==='in'?'受け取り':'送金')+' · '+esc(t.peer)+'</b><small>'+time.toLocaleString('ja-JP')+(t.memo?' · '+esc(t.memo):'')+'</small></div><div class="txamt">'+(topup||t.type==='in'?'+':'−')+money(t.amount)+'円</div></div>'}
+function row(t){const time=t.createdAt&&t.createdAt.toDate?t.createdAt.toDate():new Date(t.time||Date.now());const topup=t.type==='topup';const facility=!!t.facilityPayment;return '<div class="tx"><div class="txicon">'+(topup?'＋':t.type==='in'?'↓':facility?'▣':'↗')+'</div><div class="txmain"><b>'+(facility?'施設利用料':topup?'QRチャージ':t.type==='in'?'受け取り':'送金')+' · '+esc(facility?(t.payeeName||'共同会社TEAM ASAHI'):t.peer)+'</b><small>'+time.toLocaleString('ja-JP')+(t.memo?' · '+esc(t.memo):'')+'</small></div><div class="txamt">'+(topup||t.type==='in'?'+':'−')+money(t.amount)+'円</div></div>'}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function go(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===v));document.querySelectorAll('[data-go]').forEach(x=>x.classList.toggle('active',x.dataset.go===v));}
 document.querySelectorAll('[data-go]').forEach(x=>x.addEventListener('click',()=>go(x.dataset.go)));
@@ -207,7 +207,7 @@ function connectAccount(user){
   const startListeners=()=>{
     userRef.onSnapshot(snap=>{
       if(!snap.exists)return;const data=snap.data();state.id=data.id;state.balance=data.balance;
-      status.textContent='オンライン · 残高と取引をリアルタイム同期中';render();makeReceiveQr();makeWelcomeQr();
+      status.textContent='オンライン · 残高と取引をリアルタイム同期中';render();makeReceiveQr();
     },err=>{console.error(err);status.textContent='同期に失敗しました。Firestoreルールを確認してください。';});
     const items=new Map();
     const paint=()=>{state.history=Array.from(items.values()).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));render();};
