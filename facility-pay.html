@@ -50,7 +50,7 @@ $("payBtn").onclick=async()=>{
    if(!Number.isSafeInteger(fb)||fb<amount)throw new Error("残高が不足しています。");
    tx.update(fromRef,{balance:fb-amount,lastTransactionId:txRef.id});
    tx.update(toRef,{balance:tb+amount,lastTransactionId:txRef.id});
-   tx.set(txRef,{fromUid:user.uid,toUid:companyUid,fromId:from.data().id,toId:companyId,amount,memo:"施設利用料:"+application,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   tx.set(txRef,{fromUid:user.uid,toUid:companyUid,fromId:from.data().id,toId:companyId,amount,memo:"施設:"+application,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   });
   $("payBtn").textContent="支払い完了";say("送金が完了しました。会社口座に反映されます。申告番号と金額を管理者が照合して、施設側の支払い確認を行います。");
  }catch(e){console.error(e);say("送金できませんでした："+(e.message||"残高・通信・Firestoreルールを確認してください。"));$("payBtn").textContent="もう一度試す";$("payBtn").disabled=false;busy=false;}
