@@ -16,7 +16,17 @@ async function init(){
  try{
   user=auth.currentUser||(await auth.signInAnonymously()).user;
   const myRef=db.collection("users").doc(user.uid),mySnap=await myRef.get();
-  if(!mySnap.exists)throw new Error("Payアカウントが見つかりません。先におままごとPayの初期登録をしてください。");
+  if(!mySnap.exists){
+   let created=false;
+   for(let n=0;n<40&&!created;n++){
+    const id=String(Math.floor(1000+Math.random()*9000)),idRef=db.collection("ids").doc(id);
+    if((await idRef.get()).exists)continue;
+    const batch=db.batch();batch.set(idRef,{uid:user.uid});batch.set(myRef,{id,balance:0,createdAt:firebase.firestore.FieldValue.serverTimestamp(),lastTransactionId:null});
+    try{await batch.commit();created=true;}catch(e){console.warn(e);}
+   }
+   if(!created)throw new Error("Payアカウントを作成できませんでした。再読み込みしてください。");
+   mySnap=await myRef.get();
+  }
   account=mySnap.data();$("myid").textContent=account.id;$("balance").textContent=yen(account.balance);
   $("amount").textContent=yen(amount);$("application").textContent=application;
   const target=await db.collection("ids").doc(companyId).get();
