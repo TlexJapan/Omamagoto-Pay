@@ -15,7 +15,7 @@ async function init(){
  if(!Number.isSafeInteger(amount)||amount<1||amount>999999||!/^[A-Za-z0-9_-]{1,32}$/.test(application)){say("支払い情報が正しくありません。管理者から新しいリンクを受け取ってください。");return;}
  try{
   user=auth.currentUser||(await auth.signInAnonymously()).user;
-  const myRef=db.collection("users").doc(user.uid),mySnap=await myRef.get();
+  const myRef=db.collection("users").doc(user.uid);let mySnap=await myRef.get();
   if(!mySnap.exists){
    let created=false;
    for(let n=0;n<40&&!created;n++){
