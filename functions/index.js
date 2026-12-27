@@ -57,3 +57,15 @@ exports.syncFacilityPayment=onDocumentUpdated({document:"facilityInvoices/{invoi
  const response=await fetch(TEAM_WEBHOOK,{method:"POST",headers:{"content-type":"application/json","x-team-payment-signature":signature},body:JSON.stringify(payload)});
  if(!response.ok)throw new Error("TEAM ASAHIへの決済通知に失敗: "+response.status);
 });
+exports.ensureCompanyAccount = onCall({ region: REGION }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "ログインしてください。");
+  const ref = db.collection("companyAccounts").doc("teamAsahi");
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) tx.set(ref, {
+      name: "共同会社TEAM ASAHI", balance: 0,
+      createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
+    });
+  });
+  return { ok: true };
+});
