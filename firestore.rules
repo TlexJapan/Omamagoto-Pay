@@ -24,6 +24,8 @@ service cloud.firestore {
           && (uid == request.auth.uid || getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid == uid)
           && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid is string
           && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.toUid != getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid
+          && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.amount is int
+          && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.amount > 0
           && (
             (getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.lastTransactionId)).data.fromUid == uid
               && request.resource.data.balance >= 0
@@ -76,11 +78,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.id == request.resource.data.fromId
         && get(/databases/$(database)/documents/ids/$(request.resource.data.toId)).data.uid == request.resource.data.toUid
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastTransactionId == transactionId
-        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.toUid)).data.lastTransactionId == transactionId
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance
-          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.balance - request.resource.data.amount
-        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.toUid)).data.balance
-          == get(/databases/$(database)/documents/users/$(request.resource.data.toUid)).data.balance + request.resource.data.amount;
+        && getAfter(/databases/$(database)/documents/users/$(request.resource.data.toUid)).data.lastTransactionId == transactionId;
       allow update, delete: if false;
     }
 
