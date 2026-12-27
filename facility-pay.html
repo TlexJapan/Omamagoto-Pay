@@ -1,16 +1,49 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f4f5f9"><title>施設利用料のお支払い | おままごとPay</title>
 <style>
-:root{--bg:#f4f5f9;--ink:#171923;--muted:#85899a;--blue:#4e68e8;--line:#eceef3}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:var(--ink)}main{max-width:500px;margin:0 auto;padding:24px 18px 60px}.brand{font-size:21px;font-weight:850;margin:8px 0 28px}.brand span{color:var(--blue)}.card{background:#fff;border-radius:22px;padding:24px;box-shadow:0 8px 28px #1820440a}.tag{font-size:11px;color:var(--blue);font-weight:800;letter-spacing:.1em}.title{font-size:25px;margin:8px 0 20px}.payee{background:#f5f6fb;border-radius:14px;padding:16px;margin:14px 0}.payee small,.amount small{display:block;color:var(--muted);font-size:12px}.payee b{font-size:18px}.amount{padding:18px 0;border-bottom:1px solid var(--line)}.amount strong{font-size:36px;color:var(--blue)}.meta{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}.primary{width:100%;border:0;border-radius:14px;background:var(--blue);color:#fff;font:inherit;font-weight:800;padding:15px;margin-top:20px}.primary:disabled{opacity:.55}.status{margin-top:16px;font-size:13px;white-space:pre-wrap}.notice{font-size:12px;color:#74798a;margin-top:18px;line-height:1.7}.back{display:block;text-align:center;color:var(--blue);margin-top:20px;text-decoration:none;font-size:13px}
-</style></head><body><main><div class="brand">おままごと<span>Pay</span></div><section class="card"><div class="tag">TEAM ASAHI · PAYMENT REQUEST</div><h1 class="title">施設利用料のお支払い</h1><div class="payee"><small>お支払い先</small><b>共同会社TEAM ASAHI</b></div><div class="amount"><small>お支払い金額</small><strong id="amount">確認中…</strong></div><div class="meta"><span>請求番号</span><b id="invoiceShort">---</b></div><div class="meta"><span>支払い方法</span><b>おままごとPay 仮想残高</b></div><button class="primary" id="payBtn" disabled>請求内容を確認中…</button><div class="status" id="status" role="status" aria-live="polite"></div></section><p class="notice">これはおままごと用の仮想決済です。実際のお金・銀行口座・電子マネーは使用しません。支払いは一度だけ実行でき、完了すると残高から差し引かれます。</p><a class="back" href="./index.html">おままごとPayに戻る</a></main>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
+:root{--bg:#f4f5f9;--ink:#171923;--muted:#85899a;--blue:#4e68e8;--line:#eceef3}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:var(--ink)}main{max-width:500px;margin:0 auto;padding:24px 18px 60px}.brand{font-size:21px;font-weight:850;margin:8px 0 28px}.brand span{color:var(--blue)}.card{background:#fff;border-radius:22px;padding:24px;box-shadow:0 8px 28px #1820440a}.tag{font-size:11px;color:var(--blue);font-weight:800;letter-spacing:.1em}.title{font-size:25px;margin:8px 0 20px}.payee{background:#f5f6fb;border-radius:14px;padding:16px;margin:14px 0}.payee small,.amount small{display:block;color:var(--muted);font-size:12px}.payee b{font-size:18px}.amount{padding:18px 0;border-bottom:1px solid var(--line)}.amount strong{font-size:36px;color:var(--blue)}.meta{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}.primary{width:100%;border:0;border-radius:14px;background:var(--blue);color:#fff;font:inherit;font-weight:800;padding:15px;margin-top:20px}.primary:disabled{opacity:.55}.status{margin-top:16px;font-size:13px;white-space:pre-wrap}.notice{font-size:12px;color:#74798a;margin-top:18px;line-height:1.7}.back{display:block;text-align:center;color:var(--blue);margin-top:20px;text-decoration:none;font-size:13px}
+</style></head><body><main><div class="brand">おままごと<span>Pay</span></div><section class="card"><div class="tag">TEAM ASAHI · PAYMENT</div><h1 class="title">施設利用料のお支払い</h1><div class="payee"><small>お支払い先</small><b>共同会社TEAM ASAHI（Pay ID：4386）</b></div><div class="amount"><small>確定利用料金</small><strong id="amount">確認中…</strong></div><div class="meta"><span>申告番号</span><b id="application">---</b></div><div class="meta"><span>支払い元</span><b id="myid">ログイン中…</b></div><div class="meta"><span>現在の残高</span><b id="balance">---</b></div><button class="primary" id="payBtn" disabled>接続中…</button><div class="status" id="status" role="status" aria-live="polite"></div></section><p class="notice">おままごと用の仮想決済です。実際のお金・銀行口座・電子マネーは使用しません。支払い後、管理者が会社口座の受取履歴と照合して確認します。申告番号と金額を確認してください。</p><a class="back" href="./index.html">おままごとPayに戻る</a></main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
-const config={apiKey:"AIzaSyAPA_pfranNqq3XtUJ0-nMkwSnZFIBPLGA",authDomain:"omamagoto-pay.firebaseapp.com",projectId:"omamagoto-pay",storageBucket:"omamagoto-pay.firebasestorage.app",messagingSenderId:"720774047252",appId:"1:720774047252:web:c8b4ad2f933d8458a76901",measurementId:"G-7J3M3V7892"};
-firebase.initializeApp(config);const auth=firebase.auth(),db=firebase.firestore(),functions=firebase.app().functions("asia-northeast1"),$=id=>document.getElementById(id);
-const p=new URLSearchParams(location.search),invoiceId=p.get("invoice"),amount=Number(p.get("amount")),expiresAt=Number(p.get("expires")),token=p.get("token");let user=null,ready=false;
-function say(v){$("status").textContent=v;}
-async function ensureAccount(u){const ref=db.collection("users").doc(u.uid);if((await ref.get()).exists)return;for(let i=0;i<40;i++){const id=String(Math.floor(1000+Math.random()*9000)),ir=db.collection("ids").doc(id);if((await ir.get()).exists)continue;const b=db.batch();b.set(ir,{uid:u.uid});b.set(ref,{id,balance:0,createdAt:firebase.firestore.FieldValue.serverTimestamp(),lastTransactionId:null});try{await b.commit();return;}catch(e){if(i===39)throw e;}}throw new Error("Pay IDを作成できませんでした。");}
-async function init(){if(!invoiceId||!Number.isSafeInteger(amount)||!expiresAt||!token){say("請求URLが正しくありません。管理者に確認してください。");return;}if(expiresAt<=Date.now()){say("この請求の有効期限が切れています。管理者に再発行を依頼してください。");return;}try{user=auth.currentUser||(await auth.signInAnonymously()).user;await ensureAccount(user);const r=await functions.httpsCallable("prepareFacilityInvoice")({invoiceId,amount,expiresAt,token});$("amount").textContent=Number(r.data.amount).toLocaleString("ja-JP")+"円";$("invoiceShort").textContent=invoiceId.slice(0,12)+"…";if(r.data.status==="paid"){say("この請求はすでに支払い済みです。");$("payBtn").textContent="支払い済み";return;}const snap=await db.collection("users").doc(user.uid).get();say("現在の残高："+Number(snap.data().balance).toLocaleString("ja-JP")+"円");$("payBtn").textContent="内容を確認して支払う";$("payBtn").disabled=false;ready=true;}catch(e){console.error(e);say(e.message||"請求を読み込めませんでした。");}}
-$("payBtn").onclick=async()=>{if(!ready||!user)return;if(!confirm("共同会社TEAM ASAHIへ"+amount.toLocaleString("ja-JP")+"円を支払います。よろしいですか？"))return;$("payBtn").disabled=true;$("payBtn").textContent="決済処理中…";try{const r=await functions.httpsCallable("payFacilityInvoice")({invoiceId});say(r.data.alreadyPaid?"この請求はすでに支払い済みです。":"支払いが完了しました。TEAM ASAHIにも決済結果を通知しています。");$("payBtn").textContent="支払い完了";ready=false;}catch(e){say(e.message||"決済できませんでした。");$("payBtn").textContent="もう一度試す";$("payBtn").disabled=false;}};
+const config={apiKey:"AIzaSyAPA_pfranNqq3XtUJ0-nMkwSnZFIBPLGA",authDomain:"omamagoto-pay.firebaseapp.com",projectId:"omamagoto-pay",storageBucket:"omamagoto-pay.firebasestorage.app",messagingSenderId:"720774047252",appId:"1:720774047252:web:c8b4ad2f933d8458a76901"};
+firebase.initializeApp(config);const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search),amount=Number(params.get("amount")),application=params.get("application")||"";
+const companyId="4386";let user=null,account=null,companyUid=null,busy=false;
+const yen=n=>Number(n).toLocaleString("ja-JP")+"円";
+function say(t){$("status").textContent=t;}
+async function init(){
+ if(!Number.isSafeInteger(amount)||amount<1||amount>999999||!/^[A-Za-z0-9_-]{1,32}$/.test(application)){say("支払い情報が正しくありません。管理者から新しいリンクを受け取ってください。");return;}
+ try{
+  user=auth.currentUser||(await auth.signInAnonymously()).user;
+  const myRef=db.collection("users").doc(user.uid),mySnap=await myRef.get();
+  if(!mySnap.exists)throw new Error("Payアカウントが見つかりません。先におままごとPayの初期登録をしてください。");
+  account=mySnap.data();$("myid").textContent=account.id;$("balance").textContent=yen(account.balance);
+  $("amount").textContent=yen(amount);$("application").textContent=application;
+  const target=await db.collection("ids").doc(companyId).get();
+  if(!target.exists)throw new Error("会社口座ID 4386が見つかりません。会社口座ページを開いて確認してください。");
+  companyUid=target.data().uid;if(companyUid===user.uid)throw new Error("会社口座自身からの支払いはできません。");
+  $("payBtn").textContent="内容を確認して支払う";$("payBtn").disabled=false;say("申告番号・金額・支払い先を確認してください。");
+  myRef.onSnapshot(s=>{if(s.exists){account=s.data();$("balance").textContent=yen(account.balance);}},()=>{});
+ }catch(e){say(e.message||"接続できませんでした。");}
+}
+$("payBtn").onclick=async()=>{
+ if(busy||!user||!account||!companyUid)return;
+ if(account.balance<amount){say("残高が不足しています。チャージ後にもう一度お試しください。");return;}
+ if(!confirm("共同会社TEAM ASAHI（ID 4386）へ"+yen(amount)+"を送金します。申告番号："+application+"。よろしいですか？"))return;
+ busy=true;$("payBtn").disabled=true;$("payBtn").textContent="送金中…";
+ try{
+  const fromRef=db.collection("users").doc(user.uid),toRef=db.collection("users").doc(companyUid),txRef=db.collection("transactions").doc();
+  await db.runTransaction(async tx=>{
+   const from=await tx.get(fromRef),to=await tx.get(toRef);
+   if(!from.exists||!to.exists)throw new Error("送金先または送金元の口座がありません。");
+   const fb=from.data().balance,tb=to.data().balance;
+   if(!Number.isSafeInteger(fb)||fb<amount)throw new Error("残高が不足しています。");
+   tx.update(fromRef,{balance:fb-amount,lastTransactionId:txRef.id});
+   tx.update(toRef,{balance:tb+amount,lastTransactionId:txRef.id});
+   tx.set(txRef,{fromUid:user.uid,toUid:companyUid,fromId:from.data().id,toId:companyId,amount,memo:"施設利用料:"+application,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  });
+  $("payBtn").textContent="支払い完了";say("送金が完了しました。会社口座に反映されます。申告番号と金額を管理者が照合して、施設側の支払い確認を行います。");
+ }catch(e){console.error(e);say("送金できませんでした："+(e.message||"残高・通信・Firestoreルールを確認してください。"));$("payBtn").textContent="もう一度試す";$("payBtn").disabled=false;busy=false;}
+};
 init();
 </script></body></html>
